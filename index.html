@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام مشاريع الطاقة الشمسية - فلسطين</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --beige:#F5EDD6;--beige-dark:#E8D9B5;
+  --honey:#C8860A;--honey-light:#E8A020;--honey-pale:#FDF3DC;
+  --border:#D4B896;--text-dark:#2C1810;--text-mid:#5C3D25;
+  --shadow:rgba(100,60,10,0.18);--panel-bg:rgba(245,237,214,0.97);
+  --sb:268px; /* sidebar width */
+  --panel-h:220px; /* info panel height */
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Tajawal',sans-serif;background:var(--beige);color:var(--text-dark);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── HEADER ── */
+#header{background:linear-gradient(135deg,#1A0A00 0%,#3D1F00 40%,#6B3A0A 100%);padding:9px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 15px rgba(0,0,0,0.4);z-index:1000;flex-shrink:0;border-bottom:2px solid var(--honey);gap:12px;}
+.hlogo{width:40px;height:40px;background:linear-gradient(135deg,var(--honey),var(--honey-light));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 2px 8px rgba(200,134,10,0.5);flex-shrink:0;}
+.htitle h1{font-family:'Cairo',sans-serif;font-size:1.1rem;font-weight:700;color:var(--honey-light);}
+.htitle .sub{font-size:0.68rem;color:#C4A882;font-weight:300;}
+.hstats{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.hst{background:rgba(200,134,10,0.15);border:1px solid rgba(200,134,10,0.35);border-radius:8px;padding:4px 10px;text-align:center;}
+.hst-n{font-size:1rem;font-weight:800;color:var(--honey-light);line-height:1;}
+.hst-l{font-size:0.6rem;color:#C4A882;margin-top:1px;white-space:nowrap;}
+#coords{font-size:0.68rem;color:#C4A882;font-family:monospace;direction:ltr;min-width:155px;border-right:1px solid rgba(200,134,10,0.3);padding-right:10px;}
+
+/* ── MAIN LAYOUT ── */
+#main{display:flex;flex:1;overflow:hidden;position:relative;}
+
+/* ── SIDEBAR ── */
+#sidebar{width:var(--sb);background:var(--panel-bg);border-left:2px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;z-index:500;box-shadow:-3px 0 15px var(--shadow);flex-shrink:0;}
+#sidebar::-webkit-scrollbar{width:5px;}
+#sidebar::-webkit-scrollbar-thumb{background:var(--honey);border-radius:3px;}
+.sb-sec{padding:12px 14px;border-bottom:1px solid var(--border);}
+.sb-t{font-family:'Cairo',sans-serif;font-size:0.72rem;font-weight:700;color:var(--honey);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:9px;display:flex;align-items:center;gap:5px;}
+.sb-t::before{content:'';width:3px;height:12px;background:var(--honey);border-radius:2px;display:inline-block;}
+/* Stats */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.scard{background:linear-gradient(135deg,rgba(200,134,10,0.12),rgba(200,134,10,0.04));border:1px solid rgba(200,134,10,0.28);border-radius:9px;padding:8px 10px;text-align:center;}
+.scard.full{grid-column:span 2;}
+.snum{font-size:1.5rem;font-weight:800;color:var(--honey);line-height:1;}
+.slbl{font-size:0.65rem;color:var(--text-mid);margin-top:2px;line-height:1.3;}
+/* Layer rows */
+.li{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:background 0.18s;margin-bottom:2px;}
+.li:hover{background:rgba(200,134,10,0.1);}
+.li input{width:15px;height:15px;accent-color:var(--honey);cursor:pointer;flex-shrink:0;}
+.lbox{width:22px;height:13px;border-radius:3px;flex-shrink:0;}
+.llbl{font-size:0.82rem;font-weight:500;color:var(--text-mid);flex:1;}
+/* Owner symbology — indented under Parcels */
+.sym-row{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 28px;font-size:0.76rem;color:var(--text-mid);}
+.sym-line{width:22px;height:3px;border-radius:2px;flex-shrink:0;}
+
+/* ── MAP WRAP — flex column so panel sits inside it below map ── */
+#map-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+#map-outer{flex:1;position:relative;min-height:0;}
+#map{position:absolute;inset:0;}
+
+/* ── NAV ARROWS — positioned inside #map, centered vertically in map area only ── */
+.arrow{
+  position:absolute;
+  top:50%;transform:translateY(-50%);
+  z-index:800;width:44px;height:44px;
+  background:linear-gradient(135deg,rgba(26,10,0,0.88),rgba(80,40,0,0.9));
+  border:2px solid var(--honey);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:1.1rem;color:var(--honey-light);
+  box-shadow:0 4px 16px rgba(0,0,0,0.4);transition:background 0.2s;
+  backdrop-filter:blur(4px);user-select:none;
+}
+.arrow:hover{background:linear-gradient(135deg,var(--honey),var(--honey-light));color:#fff;}
+#nav-prev{right:14px;}
+#nav-next{left:14px;}
+
+/* ── ACTIVE LAYER BADGE ── */
+#active-badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:800;background:rgba(26,10,0,0.86);border:1px solid var(--honey);border-radius:20px;padding:5px 14px;font-size:0.75rem;color:var(--honey-light);backdrop-filter:blur(6px);display:flex;align-items:center;gap:8px;}
+#active-badge select{background:transparent;border:none;color:#fff;font-family:'Tajawal',sans-serif;font-size:0.78rem;cursor:pointer;outline:none;}
+#active-badge select option{background:#2C1810;}
+
+/* ── FEATURE COUNTER ── */
+#counter{position:absolute;bottom:14px;right:14px;z-index:800;background:rgba(26,10,0,0.82);border:1px solid var(--honey);border-radius:9px;padding:5px 12px;font-size:0.72rem;color:var(--honey-light);backdrop-filter:blur(4px);}
+
+/* ── GOV LABELS ── */
+.gov-lbl{background:transparent!important;border:none!important;box-shadow:none!important;color:#fff;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;text-shadow:0 0 6px rgba(0,0,0,0.95),0 0 12px rgba(0,0,0,0.7),1px 1px 3px #000,-1px -1px 3px #000;white-space:nowrap;pointer-events:none;}
+
+/* ── INFO PANEL — sits inside #map-wrap as bottom flex child, never overlaps sidebar ── */
+#info-panel{
+  width:100%;
+  height:var(--panel-h);
+  flex-shrink:0;
+  background:var(--panel-bg);
+  border-top:2px solid var(--honey);
+  box-shadow:0 -4px 20px var(--shadow);
+  display:none; /* shown via JS */
+  flex-direction:column;
+  z-index:600;
+}
+
+#ip-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px;
+  background:linear-gradient(135deg,#2C1810,#5C3220);
+  flex-shrink:0;
+  min-height:38px;
+}
+#ip-title{font-family:'Cairo',sans-serif;font-size:0.86rem;font-weight:700;color:var(--honey-light);display:flex;align-items:center;gap:7px;}
+#ip-nav{color:#C4A882;font-size:0.75rem;white-space:nowrap;}
+#ip-close{background:rgba(200,134,10,0.2);border:1px solid var(--honey);color:var(--honey-light);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.85rem;transition:all 0.2s;flex-shrink:0;}
+#ip-close:hover{background:var(--honey);color:#fff;}
+
+#ip-body{overflow:auto;flex:1;padding:0 16px 10px;}
+#ip-body::-webkit-scrollbar{height:4px;width:4px;}
+#ip-body::-webkit-scrollbar-thumb{background:var(--honey);border-radius:3px;}
+
+/* TABLE */
+#itbl{width:100%;border-collapse:separate;border-spacing:0;font-size:0.79rem;min-width:400px;}
+#itbl th{
+  position:sticky;top:0;
+  background:linear-gradient(135deg,rgba(200,134,10,0.22),rgba(200,134,10,0.1));
+  color:var(--honey);font-family:'Cairo',sans-serif;font-weight:700;
+  padding:6px 11px;text-align:right;
+  border-bottom:2px solid rgba(200,134,10,0.3);
+  white-space:nowrap;font-size:0.72rem;z-index:2;
+}
+#itbl td{padding:5px 11px;border-bottom:1px solid rgba(200,134,10,0.13);color:var(--text-mid);white-space:nowrap;vertical-align:middle;}
+#itbl tr:last-child td{border-bottom:none;}
+#itbl tr:hover td{background:rgba(200,134,10,0.07);}
+.tv{font-weight:600;color:var(--text-dark);}
+.tbadge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:11px;font-size:0.71rem;font-weight:700;}
+
+/* Leaflet overrides */
+.leaflet-control-zoom{border:1px solid var(--border)!important;border-radius:8px!important;overflow:hidden;box-shadow:0 2px 8px var(--shadow)!important;}
+.leaflet-control-zoom a{background:var(--panel-bg)!important;color:var(--text-dark)!important;border-bottom:1px solid var(--border)!important;}
+.leaflet-control-zoom a:hover{background:var(--honey-pale)!important;color:var(--honey)!important;}
+
+/* LOADING */
+#loading{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#1A0A00,#3D1F00);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+.spin{width:48px;height:48px;border:3px solid rgba(200,134,10,0.3);border-top-color:var(--honey);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#loading p{color:var(--honey-light);font-family:'Cairo',sans-serif;font-size:0.9rem;}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spin"></div>
+  <p>جاري تحميل البيانات الجغرافية...</p>
+</div>
+
+<!-- HEADER -->
+<div id="header">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="hlogo">☀️</div>
+    <div class="htitle">
+      <h1>نظام مشاريع الطاقة الشمسية</h1>
+      <div class="sub">Palestine Solar GIS Platform — الضفة الغربية</div>
+    </div>
+  </div>
+  <div class="hstats">
+    <div class="hst">
+      <div class="hst-n">108</div>
+      <div class="hst-l">إجمالي القطع المناسبة</div>
+    </div>
+    <div class="hst" style="border-color:rgba(46,125,50,0.5);">
+      <div class="hst-n" style="color:#66BB6A;">30</div>
+      <div class="hst-l">مشروع صغير × 1MW</div>
+    </div>
+    <div class="hst" style="border-color:rgba(21,101,192,0.5);">
+      <div class="hst-n" style="color:#64B5F6;">20</div>
+      <div class="hst-l">مشروع متوسط × 2MW</div>
+    </div>
+    <div class="hst" style="border-color:rgba(123,31,162,0.5);">
+      <div class="hst-n" style="color:#CE93D8;">6</div>
+      <div class="hst-l">مشروع مركزي × 5MW</div>
+    </div>
+    <div id="coords">تحريك المؤشر على الخريطة...</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+
+    <!-- Stats -->
+    <div class="sb-sec">
+      <div class="sb-t">إحصائيات مشروع الطاقة</div>
+      <div class="stat-grid">
+        <div class="scard full" style="background:linear-gradient(135deg,rgba(200,134,10,0.22),rgba(200,134,10,0.08));">
+          <div class="snum" style="font-size:2rem;">108</div>
+          <div class="slbl">إجمالي القطع المناسبة لمشروع الطاقة الشمسية</div>
+        </div>
+        <div class="scard" style="border-color:rgba(46,125,50,0.45);">
+          <div class="snum" style="color:#2E7D32;">30</div>
+          <div class="slbl">مشاريع صغيرة موزعة<br/>30 × 1 ميجاواط</div>
+        </div>
+        <div class="scard" style="border-color:rgba(21,101,192,0.45);">
+          <div class="snum" style="color:#1565C0;">20</div>
+          <div class="slbl">مشاريع متوسطة<br/>20 × 2 ميجاواط</div>
+        </div>
+        <div class="scard full" style="border-color:rgba(123,31,162,0.45);">
+          <div class="snum" style="color:#7B1FA2;">6</div>
+          <div class="slbl">مشاريع مركزية — 6 × 5 ميجاواط</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layers -->
+    <div class="sb-sec">
+      <div class="sb-t">الطبقات</div>
+
+      <!-- Governorates -->
+      <div class="li" onclick="toggleLayer('governorates')">
+        <input type="checkbox" id="chk-gov" checked>
+        <div class="lbox" style="border:2px solid #fff;background:transparent;"></div>
+        <label class="llbl" for="chk-gov">المحافظات</label>
+      </div>
+
+      <!-- Parcels + owner symbology underneath -->
+      <div class="li" onclick="toggleLayer('parcels')">
+        <input type="checkbox" id="chk-parcels" checked>
+        <div class="lbox" style="border:2px solid #aaa;background:transparent;"></div>
+        <label class="llbl" for="chk-parcels">قطع الأراضي</label>
+      </div>
+      <!-- Symbology indented under parcels -->
+      <div class="sym-row">
+        <div class="sym-line" style="background:#E8607A;"></div>
+        <span>وقف دائرة الأوقاف الإسلامية</span>
+      </div>
+      <div class="sym-row" style="margin-bottom:4px;">
+        <div class="sym-line" style="background:#D4A820;"></div>
+        <span>خزينة دولة فلسطين</span>
+      </div>
+
+      <!-- HH -->
+      <div class="li" onclick="toggleLayer('hh')">
+        <input type="checkbox" id="chk-hh" checked>
+        <div class="lbox" style="border:2px solid #7B1FA2;background:transparent;"></div>
+        <label class="llbl" for="chk-hh">فئة المشاريع المركزية</label>
+      </div>
+
+      <!-- MM -->
+      <div class="li" onclick="toggleLayer('mm')">
+        <input type="checkbox" id="chk-mm" checked>
+        <div class="lbox" style="border:2px solid #1565C0;background:transparent;"></div>
+        <label class="llbl" for="chk-mm">فئة المشاريع المتوسطة</label>
+      </div>
+
+      <!-- LL -->
+      <div class="li" onclick="toggleLayer('ll')">
+        <input type="checkbox" id="chk-ll" checked>
+        <div class="lbox" style="border:2px solid #2E7D32;background:transparent;"></div>
+        <label class="llbl" for="chk-ll">فئة المشاريع الصغيرة الموزعة</label>
+      </div>
+    </div>
+
+    <!-- Navigation help -->
+    <div class="sb-sec">
+      <div class="sb-t">التنقل</div>
+      <div style="font-size:0.76rem;color:var(--text-mid);line-height:1.9;">
+        <div>🖱️ انقر على فئة المشاريع لعرض بياناتها</div>
+        <div>◀ ▶ الأسهم للتنقل بين العناصر</div>
+        <div>📋 الجدول يفتح تلقائياً</div>
+        <div>🔍 تكبير تلقائي حتى حدود الشاشة</div>
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- MAP tile div (arrows positioned inside map area) -->
+  <div id="map-wrap">
+    <div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;" id="map-outer">
+      <div id="map"></div>
+      <div class="arrow" id="nav-prev" onclick="navigate(1)">▶</div>
+      <div class="arrow" id="nav-next" onclick="navigate(-1)">◀</div>
+      <div id="counter">جاري التحميل...</div>
+      <div id="active-badge">
+        <span style="color:#C4A882;font-size:0.7rem;">التنقل في:</span>
+        <select id="active-sel" onchange="setActiveLayer(this.value)">
+          <option value="hh">فئة المشاريع المركزية</option>
+          <option value="mm">فئة المشاريع المتوسطة</option>
+          <option value="ll">فئة المشاريع الصغيرة الموزعة</option>
+        </select>
+      </div>
+    </div><!-- /map-outer -->
+
+  <!-- INFO PANEL — flex child of map-wrap, sits directly below the map -->
+  <div id="info-panel">
+    <div id="ip-hdr">
+      <div id="ip-title">
+        <span>📋</span>
+        <span id="ip-name">بيانات القطعة</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div id="ip-nav"></div>
+        <div id="ip-close" onclick="closePanel()">✕</div>
+      </div>
+    </div>
+    <div id="ip-body">
+      <table id="itbl">
+        <thead id="itbl-h"></thead>
+        <tbody id="itbl-b"></tbody>
+      </table>
+    </div>
+  </div>
+
+  </div><!-- /map-wrap -->
+
+</div><!-- /main -->
+
+<script>
+// ─────────────────────────────────────────────
+// CONFIG
+// ─────────────────────────────────────────────
+const PANEL_H = 220; // matches --panel-h CSS var (px)
+
+// Fields to SKIP in the table
+const SKIP_FIELDS = new Set([
+  'FID','fid','OBJECTID','objectid',
+  'Shape_Area','Shape_Leng','shape_area','shape_leng',
+  'SHAPE_Area','SHAPE_Leng',
+  'geometry','the_geom',
+  'X','Y','x','y','LAT','LON','lat','lon','LONG','long',
+  'Shape_Length','shape_length','SHAPE_Length',
+  'Distance','DISTANCE','distance',
+  'NEAR_FID','near_fid','Near_FID'
+]);
+
+// Owner mapping: 1 = Waqf, 2 = Khazina
+function ownerLabel(v){
+  const s=String(v||'').trim();
+  if(s==='1') return 'وقف دائرة الأوقاف الإسلامية';
+  if(s==='2') return 'خزينة دولة فلسطين';
+  if(/وقف|waqf|awkaf|اوقاف|أوقاف/i.test(s)) return 'وقف دائرة الأوقاف الإسلامية';
+  return 'خزينة دولة فلسطين';
+}
+function ownerColor(v){
+  const s=String(v||'').trim();
+  if(s==='1'||/وقف|waqf|awkaf|اوقاف|أوقاف/i.test(s)) return '#E8607A';
+  return '#D4A820';
+}
+
+const CCOLOR={hh:'#7B1FA2',mm:'#1565C0',ll:'#2E7D32'};
+const CDASH ={hh:'7,3',mm:'5,2',ll:null};
+const CWIDTH={hh:4,mm:3.5,ll:3};
+
+// ─────────────────────────────────────────────
+// MAP INIT
+// ─────────────────────────────────────────────
+const map=L.map('map',{center:[31.9,35.25],zoom:8,zoomControl:true});
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:0.4}).addTo(map);
+map.on('mousemove',e=>{
+  document.getElementById('coords').textContent=`Lat: ${e.latlng.lat.toFixed(5)}  Lng: ${e.latlng.lng.toFixed(5)}`;
+});
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const gLayers={}, gData={};
+let activeKey='hh', curIdx=0;
+let panelOpen=false;
+
+// ─────────────────────────────────────────────
+// ZOOM — fits feature above panel
+// ─────────────────────────────────────────────
+function zoomTo(feature){
+  try{
+    const geoBounds=L.geoJSON(feature).getBounds();
+    const bottomPad = panelOpen ? PANEL_H+24 : 40;
+    map.fitBounds(geoBounds,{
+      paddingTopLeft:[80,80],
+      paddingBottomRight:[80,bottomPad],
+      maxZoom:19
+    });
+  }catch(e){}
+}
+
+// ─────────────────────────────────────────────
+// STYLE FUNCS
+// ─────────────────────────────────────────────
+function parcelStyle(f){
+  const v=f?.properties?.Owner1||f?.properties?.OWNER||f?.properties?.owner||f?.properties?.Owner||'';
+  return{color:ownerColor(v),weight:2.5,fillOpacity:0,opacity:0.88};
+}
+function projStyle(key){
+  return ()=>({color:CCOLOR[key],weight:CWIDTH[key],fillOpacity:0,opacity:0.9,dashArray:CDASH[key]});
+}
+
+// ─────────────────────────────────────────────
+// BUILD LAYER
+// ─────────────────────────────────────────────
+function buildLayer(geojson,styleFn,key,interactive){
+  return L.geoJSON(geojson,{
+    style:f=>styleFn(f),
+    onEachFeature:(feature,lyr)=>{
+      if(!interactive) return;
+      lyr.on('click',e=>{
+        L.DomEvent.stopPropagation(e);
+        const idx=gData[key].findIndex(f=>f===feature||f.id===feature.id);
+        if(idx>=0){activeKey=key;curIdx=idx;document.getElementById('active-sel').value=key;}
+        showPanel(feature,key);
+        pulse(lyr,styleFn,feature);
+      });
+      lyr.on('mouseover',()=>{
+        lyr.setStyle({...styleFn(feature),weight:styleFn(feature).weight+1.5,fillOpacity:0.07});
+        lyr.bringToFront();
+      });
+      lyr.on('mouseout',()=>lyr.setStyle(styleFn(feature)));
+    }
+  });
+}
+
+function pulse(lyr,styleFn,f){
+  lyr.setStyle({weight:styleFn(f).weight+3,opacity:1,color:'#FFD740'});
+  setTimeout(()=>{try{lyr.setStyle(styleFn(f));}catch(e){}},1500);
+}
+
+// ─────────────────────────────────────────────
+// INFO PANEL
+// ─────────────────────────────────────────────
+// Field label map
+const FL={
+  Owner1:'المالك',OWNER:'المالك',owner:'المالك',Owner:'المالك',
+  Suitable_Area:'المساحة المناسبة لمشاريع الطاقة الشمسية (دونم)',
+  suitable_area:'المساحة المناسبة لمشاريع الطاقة الشمسية (دونم)',
+  SUITABLE_AREA:'المساحة المناسبة لمشاريع الطاقة الشمسية (دونم)',
+  Parcel_Area:'مساحة القطعة (دونم)',
+  parcel_area:'مساحة القطعة (دونم)',
+  PARCEL_AREA:'مساحة القطعة (دونم)',
+  Built_up_Area_Distance_m_:'البعد عن المناطق المأهولة (م)',
+  Built_up_Area_Distance_m:'البعد عن المناطق المأهولة (م)',
+  built_up_area_distance_m:'البعد عن المناطق المأهولة (م)',
+  Slope:'الانحدار',Asspec:'الاتجاه',Asspect:'الاتجاه',
+  LandClas_1:'تصنيف الأرض',
+  PLOT_NO:'رقم القطعة',BLOCK_NO:'رقم الحوض',BLOCK_E:'اسم الحوض',
+  VILLAGE_E:'القرية',VILLAGE_A:'القرية (عربي)',
+  GOV_E:'المحافظة',GOV_A:'المحافظة (عربي)',
+  GovernorateName_English_02:'المحافظة',
+  PROJECT_CODE:'كود المشروع',project_code:'كود المشروع',
+  PROJECT_NAME:'اسم المشروع',project_name:'اسم المشروع',
+  CATEGORY:'الفئة',category:'الفئة',
+  CAPACITY:'السعة (MW)',MW:'السعة (MW)',
+  BUDGET:'الميزانية',budget:'الميزانية',
+  NOTES:'ملاحظات',notes:'ملاحظات',
+  STATUS:'الحالة',status:'الحالة',
+  DISTRICT:'المنطقة',district:'المنطقة',
+  AREA:'المساحة',area:'المساحة',
+  USE:'الاستخدام',use:'الاستخدام',
+  ZONE:'المنطقة',zone:'المنطقة',
+};
+const lbl=k=>FL[k]||k;
+
+function showPanel(feature,key){
+  const props=feature.properties||{};
+  const data=gData[key]||[];
+  const idx=data.findIndex(f=>f===feature||f.id===feature.id);
+  document.getElementById('ip-nav').textContent=`${idx+1} / ${data.length}`;
+
+  const nameVal=props.PLOT_NO||props.PROJECT_CODE||props.project_code||`#${idx+1}`;
+  document.getElementById('ip-name').textContent=`بيانات العنصر — ${nameVal}`;
+
+  const entries=Object.entries(props).filter(([k])=>!SKIP_FIELDS.has(k));
+
+  document.getElementById('itbl-h').innerHTML=
+    `<tr>${entries.map(([k])=>`<th>${lbl(k)}</th>`).join('')}</tr>`;
+  document.getElementById('itbl-b').innerHTML=
+    `<tr>${entries.map(([k,v])=>`<td>${renderCell(k,v)}</td>`).join('')}</tr>`;
+
+  const panel=document.getElementById('info-panel');
+  panel.style.display='flex';
+  panelOpen=true;
+  // After panel opens and map resizes, zoom to feature
+  setTimeout(()=>{
+    map.invalidateSize();
+    zoomTo(feature);
+  },80);
+}
+
+function renderCell(k,v){
+  const kl=k.toLowerCase();
+  // Owner field — translate 1/2 to Arabic labels
+  if(['owner1','owner','malik','ownership'].includes(kl)||k==='OWNER'||k==='Owner1'){
+    const label=ownerLabel(v);
+    const color=ownerColor(v);
+    return `<span class="tbadge" style="background:${color}22;border:1px solid ${color};color:${color};">${label}</span>`;
+  }
+  if(['category','fee2a'].includes(kl)||k==='CATEGORY'){
+    const c=CCOLOR[String(v).toLowerCase()]||'#888';
+    return `<span class="tbadge" style="background:${c}22;border:1px solid ${c};color:${c};">${v||'—'}</span>`;
+  }
+  const STATUS_C={'جارٍ':'#1565C0','منجز':'#2E7D32','متوقف':'#B71C1C','مسجل':'#2E7D32','غير مسجل':'#B71C1C','قيد المعالجة':'#E65100'};
+  if(STATUS_C[v]){
+    const c=STATUS_C[v];
+    return `<span class="tbadge" style="background:${c}22;border:1px solid ${c};color:${c};">${v}</span>`;
+  }
+  if(v===null||v===undefined||v==='') return '<span style="color:#aaa;">—</span>';
+  if(typeof v==='number'&&v>9999) return `<span class="tv">${v.toLocaleString()}</span>`;
+  return `<span class="tv">${v}</span>`;
+}
+
+function closePanel(){
+  document.getElementById('info-panel').style.display='none';
+  panelOpen=false;
+  setTimeout(()=>map.invalidateSize(),50);
+}
+
+// (arrow position is always 50% of #map which auto-adjusts)
+
+// ─────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────
+function navigate(dir){
+  const data=gData[activeKey];
+  if(!data||!data.length) return;
+  curIdx=(curIdx+dir+data.length)%data.length;
+  const feature=data[curIdx];
+  showPanel(feature,activeKey);
+  // highlight
+  const lyr=gLayers[activeKey];
+  if(lyr) lyr.eachLayer(l=>{
+    if(l.feature===feature||l.feature?.id===feature.id){
+      pulse(l,projStyle(activeKey),l.feature);
+    }
+  });
+}
+
+function setActiveLayer(key){activeKey=key;curIdx=0;document.getElementById('active-sel').value=key;updateCounter();}
+
+const KEY_NAMES={hh:'فئة المشاريع المركزية',mm:'فئة المشاريع المتوسطة',ll:'فئة المشاريع الصغيرة الموزعة'};
+function updateCounter(){
+  const data=gData[activeKey];
+  document.getElementById('counter').textContent=`${KEY_NAMES[activeKey]||activeKey}: ${data?data.length:0} عنصر`;
+}
+
+function toggleLayer(key){
+  const id=key==='governorates'?'chk-gov':`chk-${key}`;
+  const chk=document.getElementById(id);
+  const lyr=gLayers[key];
+  if(!lyr) return;
+  chk.checked?map.addLayer(lyr):map.removeLayer(lyr);
+}
+
+// ─────────────────────────────────────────────
+// GOV LABELS
+// ─────────────────────────────────────────────
+function addGovLabels(geojson){
+  geojson.features.forEach(f=>{
+    const name=f.properties?.GovernorateName_English_02
+              ||f.properties?.NAME_EN||f.properties?.name_en
+              ||f.properties?.Name||'';
+    if(!name) return;
+    try{
+      const c=L.geoJSON(f).getBounds().getCenter();
+      L.marker(c,{
+        icon:L.divIcon({className:'gov-lbl',html:`<div>${name}</div>`,iconAnchor:[55,10],iconSize:[110,20]}),
+        interactive:false
+      }).addTo(map);
+    }catch(e){}
+  });
+}
+
+// ─────────────────────────────────────────────
+// LOAD & BOOTSTRAP
+// ─────────────────────────────────────────────
+async function loadJSON(path){
+  const r=await fetch(path);
+  if(!r.ok) throw new Error(`Cannot load ${path} (${r.status})`);
+  return r.json();
+}
+
+(async()=>{
+  try{
+    const [govD,parcD,hhD,mmD,llD]=await Promise.all([
+      loadJSON('Governorates.geojson'),
+      loadJSON('Parcels.geojson'),
+      loadJSON('HH.geojson'),
+      loadJSON('MM.geojson'),
+      loadJSON('LL.geojson'),
+    ]);
+
+    // Governorates — NOT interactive (no click/table)
+    const govL=L.geoJSON(govD,{style:{color:'#FFFFFF',weight:2.5,fillOpacity:0,opacity:0.9}});
+    govL.addTo(map); gLayers['governorates']=govL; addGovLabels(govD);
+
+    // Parcels — NOT interactive (no click/table), only visual
+    const parcL=buildLayer(parcD,f=>parcelStyle(f),'parcels',false);
+    parcL.addTo(map); gLayers['parcels']=parcL;
+    gData['parcels']=parcD.features;
+
+    // Project layers — INTERACTIVE (click opens table)
+    for(const [key,data] of [['hh',hhD],['mm',mmD],['ll',llD]]){
+      gData[key]=data.features;
+      const l=buildLayer(data,projStyle(key),key,true);
+      l.addTo(map); gLayers[key]=l;
+    }
+
+    // Keep gov on top
+    map.on('layeradd',()=>{if(map.hasLayer(govL)) govL.bringToFront();});
+
+    // Fit to governorates
+    try{map.fitBounds(govL.getBounds(),{padding:[20,20]});}catch(e){}
+
+    updateCounter();
+    document.getElementById('loading').style.display='none';
+
+  }catch(err){
+    document.getElementById('loading').innerHTML=`
+      <div style="color:#ff6b6b;font-family:'Cairo',sans-serif;text-align:center;padding:24px;max-width:420px;">
+        <div style="font-size:2.5rem;margin-bottom:14px;">⚠️</div>
+        <div style="font-size:1.05rem;font-weight:700;color:#E8A020;margin-bottom:8px;">خطأ في تحميل الملفات</div>
+        <div style="font-size:0.82rem;color:#C4A882;margin-bottom:10px;">تأكد من وجود هذه الملفات في <strong>نفس المجلد</strong> مع index.html:</div>
+        <div style="font-size:0.78rem;color:#90EE90;margin:8px 0;direction:ltr;font-family:monospace;background:rgba(0,0,0,0.3);padding:10px;border-radius:6px;text-align:left;">
+          📄 Governorates.geojson<br>📄 Parcels.geojson<br>📄 HH.geojson<br>📄 MM.geojson<br>📄 LL.geojson
+        </div>
+        <div style="font-size:0.7rem;color:#ff9999;margin-top:8px;direction:ltr;opacity:0.8;">${err.message}</div>
+        <button onclick="document.getElementById('loading').style.display='none'"
+          style="margin-top:18px;padding:9px 24px;background:var(--honey);border:none;border-radius:8px;color:#fff;cursor:pointer;font-family:'Tajawal',sans-serif;font-size:0.9rem;font-weight:600;">
+          إخفاء والمتابعة بدون بيانات
+        </button>
+      </div>`;
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>
